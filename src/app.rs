@@ -222,6 +222,18 @@ impl App {
             return Ok(false);
         }
 
+        match self.github.thread_is_ignored(&thread.id).await {
+            Ok(true) => {
+                info!(thread_id = %thread.id, "skipping muted thread");
+                state.mark_seen(dedupe_key, self.loaded.config.app.max_seen);
+                return Ok(false);
+            }
+            Ok(false) => {}
+            Err(error) => {
+                warn!(thread_id = %thread.id, error = %error, "failed to check thread mute")
+            }
+        }
+
         let (pull_request, timeline) = self.enrich_thread(thread).await;
         let mut intent = NotificationIntent::classify(thread, timeline, has_existing_notification);
         let mut facts = build_notification_facts(thread, pull_request.as_ref(), intent.timeline());

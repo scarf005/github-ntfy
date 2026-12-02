@@ -343,6 +343,31 @@ impl GitHubClient {
         Ok(())
     }
 
+    pub async fn thread_is_ignored(&self, thread_id: &str) -> Result<bool> {
+        #[derive(Deserialize)]
+        struct ThreadSubscription {
+            ignored: bool,
+        }
+
+        let response = self
+            .client
+            .get(self.endpoint(&format!("/notifications/threads/{thread_id}/subscription"))?)
+            .headers(self.headers()?)
+            .send()
+            .await
+            .context("failed to check thread subscription")?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Ok(false);
+        }
+        let subscription = response
+            .error_for_status()
+            .context("thread subscription request failed")?
+            .json::<ThreadSubscription>()
+            .await
+            .context("failed to decode thread subscription")?;
+        Ok(subscription.ignored)
+    }
+
     pub async fn check_notifications_access(&self, config: &GitHubConfig) -> Result<()> {
         let _ = self.poll_notifications(config, None).await?;
         Ok(())
