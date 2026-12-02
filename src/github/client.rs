@@ -963,6 +963,47 @@ mod tests {
         .expect("thread")
     }
 
+    #[tokio::test]
+    async fn reports_muted_thread_from_thread_subscription() {
+        // Serve thread 1 as muted and answer 404 for thread 2.
+        // Expect true for thread 1 and false for thread 2.
+        let app = axum::Router::new().route(
+            "/notifications/threads/{id}/subscription",
+            axum::routing::get(
+                |axum::extract::Path(id): axum::extract::Path<String>| async move {
+                    match id.as_str() {
+                        "1" => (
+                            axum::http::StatusCode::OK,
+                            axum::Json(json!({ "subscribed": false, "ignored": true })),
+                        ),
+                        _ => (
+                            axum::http::StatusCode::NOT_FOUND,
+                            axum::Json(json!({ "message": "Not Found" })),
+                        ),
+                    }
+                },
+            ),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        let github = GitHubClient {
+            client: Client::new(),
+            api_base: Url::parse(&format!("http://{addr}/")).expect("url"),
+            token: String::from("token"),
+        };
+
+        assert!(github.thread_is_ignored("1").await.expect("muted thread"));
+        assert!(
+            !github
+                .thread_is_ignored("2")
+                .await
+                .expect("unsubscribed thread")
+        );
+    }
+
     #[test]
     fn preserves_unread_notifications_when_recent_fetch_is_missing() {
         let result = poll_result_from_batches(
