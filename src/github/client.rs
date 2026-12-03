@@ -695,7 +695,8 @@ fn graphql_commit_event(commit: &GraphQlCommit) -> TimelineEvent {
         event: Some(String::from("committed")),
         author: actor,
         message: Some(commit.message_headline.clone()),
-        created_at: Some(commit.authored_date.clone()),
+        // Use the commit date: a rebased commit has its old author date.
+        created_at: Some(commit.committed_date.clone()),
         ..TimelineEvent::default()
     }
 }
@@ -1298,7 +1299,7 @@ mod tests {
     fn converts_graphql_bot_commit_to_timeline_event() {
         let commit = serde_json::from_value(serde_json::json!({
             "messageHeadline": "style(autofix.ci): automated formatting",
-            "authoredDate": "2026-03-30T04:08:52Z",
+            "committedDate": "2026-03-30T04:08:52Z",
             "author": {
                 "name": "autofix-ci[bot]",
                 "user": { "login": "autofix-ci[bot]" }

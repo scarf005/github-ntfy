@@ -164,7 +164,7 @@ query PullRequestEnrichment($owner: String!, $name: String!, $number: Int!) {
         nodes {
           commit {
             messageHeadline
-            authoredDate
+            committedDate
             author {
               name
               user { login }

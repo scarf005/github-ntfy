@@ -210,7 +210,7 @@ type PullRequestCommit {
 
 type Commit {
   messageHeadline: String!
-  authoredDate: DateTime!
+  committedDate: DateTime!
   author: GitActor
   committer: GitActor
 }
