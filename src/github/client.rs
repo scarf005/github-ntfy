@@ -1255,6 +1255,46 @@ mod tests {
     }
 
     #[test]
+    fn orders_rebased_commit_by_commit_time() {
+        // A commit authored at 04:04 and rebased at 08:44 is newer than a review at 04:26.
+        let pull_request: GraphQlPullRequest = serde_json::from_value(serde_json::json!({
+            "merged": false,
+            "body": "",
+            "mergedBy": null,
+            "timelineItems": { "nodes": [] },
+            "reviews": {
+                "nodes": [{
+                    "state": "COMMENTED",
+                    "author": { "__typename": "User", "login": "reviewer" },
+                    "body": "review",
+                    "comments": { "nodes": [] },
+                    "createdAt": "2026-12-03T04:26:50Z",
+                    "submittedAt": "2026-12-03T04:26:50Z"
+                }]
+            },
+            "commits": {
+                "nodes": [{
+                    "commit": {
+                        "messageHeadline": "docs: fix links",
+                        "authoredDate": "2026-12-03T04:04:38Z",
+                        "committedDate": "2026-12-03T08:44:10Z",
+                        "author": { "name": "pusher", "user": { "login": "pusher" } },
+                        "committer": { "name": "pusher", "user": { "login": "pusher" } }
+                    }
+                }]
+            }
+        }))
+        .expect("pull request");
+
+        let timeline = graphql_timeline_to_rest(&pull_request);
+        let activity =
+            super::super::model::TimelineActivity::from_timeline(&timeline).expect("activity");
+
+        assert_eq!(activity.kind, "committed");
+        assert_eq!(activity.actor, "pusher");
+    }
+
+    #[test]
     fn converts_graphql_bot_commit_to_timeline_event() {
         let commit = serde_json::from_value(serde_json::json!({
             "messageHeadline": "style(autofix.ci): automated formatting",
